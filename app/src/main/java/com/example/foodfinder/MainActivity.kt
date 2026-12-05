@@ -1,25 +1,24 @@
 package com.example.foodfinder
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.foodfinder.ui.theme.FoodFinderTheme
 
 class MainActivity : ComponentActivity() {
@@ -28,64 +27,81 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FoodFinderTheme {
-                FoodFinderApp()
+                ListaRestaurantesScreen { restaurante, pestana ->
+                    val intent = Intent(this@MainActivity, RestauranteActivity::class.java)
+                    intent.putExtra("restauranteId", restaurante.id)
+                    intent.putExtra("pestana", pestana)
+                    startActivity(intent)
+                }
             }
         }
     }
 }
 
-@PreviewScreenSizes
 @Composable
-fun FoodFinderApp() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
+fun ListaRestaurantesScreen(onAbrir: (Restaurante, Int) -> Unit) {
+    var consulta by rememberSaveable { mutableStateOf("") }
+    val filtrados = Datos.restaurantes.filter {
+        it.nombre.contains(consulta, ignoreCase = true)
+    }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            AppDestinations.entries.forEach {
-                item(
-                    icon = {
-                        Icon(
-                            painterResource(it.icon),
-                            contentDescription = it.label
-                        )
-                    },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
-                )
-            }
-        }
-    ) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            Greeting(
-                name = "Android",
-                modifier = Modifier.padding(innerPadding)
+    Scaffold(
+        topBar = {
+            BarraSuperior(
+                titulo = "Restaurantes",
+                consulta = consulta,
+                onConsultaChange = { consulta = it }
             )
         }
+    ) { padding ->
+        if (filtrados.isEmpty()) {
+            Text("Sin resultados", modifier = Modifier.padding(padding).padding(16.dp))
+        } else {
+            LazyColumn(modifier = Modifier.padding(padding)) {
+                items(filtrados) { restaurante ->
+                    FilaRestaurante(restaurante) { pestana -> onAbrir(restaurante, pestana) }
+                }
+            }
+        }
     }
 }
 
-enum class AppDestinations(
-    val label: String,
-    val icon: Int,
-) {
-    HOME("Home", R.drawable.ic_home),
-    FAVORITES("Favorites", R.drawable.ic_favorite),
-    PROFILE("Profile", R.drawable.ic_account_box),
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+fun FilaRestaurante(restaurante: Restaurante, onAbrir: (Int) -> Unit) {
+    var menuAbierto by remember { mutableStateOf(false) }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    FoodFinderTheme {
-        Greeting("Android")
+    Column {
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = { onAbrir(0) },                 // toque normal: abre en Comida
+                        onLongClick = { menuAbierto = true }      // toque largo: menú contextual
+                    )
+                    .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = restaurante.nombre,
+                    fontSize = 20.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { menuAbierto = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Opciones")
+                }
+            }
+
+            DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
+                DropdownMenuItem(text = { Text("Comida") },
+                    onClick = { menuAbierto = false; onAbrir(0) })
+                DropdownMenuItem(text = { Text("Bebida") },
+                    onClick = { menuAbierto = false; onAbrir(1) })
+                DropdownMenuItem(text = { Text("Complementos") },
+                    onClick = { menuAbierto = false; onAbrir(2) })
+            }
+        }
+        HorizontalDivider()
     }
 }
